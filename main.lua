@@ -1,26 +1,39 @@
 
-local SN = loadstring(game:HttpGet("https://scriptnow.net/ui/v1.luau"))()
+-- Cheap Doors Tools | LinoriaLib
+
+local Repo = "https://raw.githubusercontent.com/violin-suzutsuki/LinoriaLib/main/"
+local Library = loadstring(game:HttpGet(Repo .. "Library.lua"))()
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
-local RunService = game:GetService("RunService")
 
 local Player = Players.LocalPlayer
 
-local Window = SN:CreateWindow({
+-- WINDOW
+local Window = Library:CreateWindow({
     Title = "Cheap Doors Tools",
-    Subtitle = "Visual, movimento e câmera",
-    ToggleKey = Enum.KeyCode.RightShift,
-    Size = UDim2.fromOffset(500, 390),
-    Theme = "Dark"
+    Center = true,
+    AutoShow = true,
+    TabPadding = 8,
+    MenuFadeTime = 0.2
 })
 
-local Visual = Window:CreateTab("Visual")
-local Movement = Window:CreateTab("Movimento")
-local Items = Window:CreateTab("Itens")
+local Tabs = {
+    Visual = Window:AddTab("Visual"),
+    Movimento = Window:AddTab("Movimento"),
+    Itens = Window:AddTab("Itens"),
+    Config = Window:AddTab("Configurações")
+}
 
--- CONFIGURAÇÕES
+local VisualBox = Tabs.Visual:AddLeftGroupbox("ESP")
+local MovementBox = Tabs.Movimento:AddLeftGroupbox("Movimento")
+local CameraBox = Tabs.Movimento:AddRightGroupbox("Câmera")
+local LightingBox = Tabs.Visual:AddRightGroupbox("Iluminação")
+local ItemsBox = Tabs.Itens:AddLeftGroupbox("Localização")
+local MenuBox = Tabs.Config:AddLeftGroupbox("Interface")
+
+-- CONFIG
 local Speed = 24
 local SpeedEnabled = false
 local FOV = 120
@@ -31,7 +44,7 @@ local ItemESP = false
 
 local ESPObjects = {}
 
--- VELOCIDADE
+-- SPEED
 local function SetSpeed(value)
     local Character = Player.Character
     if not Character then return end
@@ -42,28 +55,42 @@ local function SetSpeed(value)
     end
 end
 
-Movement:CreateSection("Velocidade")
-
-Movement:CreateSlider({
-    Name = "Velocidade",
+MovementBox:AddSlider("SpeedSlider", {
+    Text = "Velocidade",
+    Default = 24,
     Min = 16,
     Max = 50,
-    Default = 24,
-    Step = 1,
+    Rounding = 0,
+    Suffix = " studs/s",
     Callback = function(value)
         Speed = value
         if SpeedEnabled then
-            SetSpeed(Speed)
+            SetSpeed(value)
         end
     end
 })
 
-Movement:CreateToggle({
-    Name = "Ativar velocidade",
+MovementBox:AddToggle("SpeedToggle", {
+    Text = "Ativar velocidade",
     Default = false,
-    Callback = function(enabled)
-        SpeedEnabled = enabled
-        SetSpeed(enabled and Speed or 16)
+    Callback = function(value)
+        SpeedEnabled = value
+        SetSpeed(value and Speed or 16)
+    end
+})
+
+-- FOV
+CameraBox:AddSlider("FOVSlider", {
+    Text = "Campo de visão",
+    Default = 120,
+    Min = 70,
+    Max = 120,
+    Rounding = 0,
+    Callback = function(value)
+        FOV = value
+        if Workspace.CurrentCamera then
+            Workspace.CurrentCamera.FieldOfView = value
+        end
     end
 })
 
@@ -76,8 +103,8 @@ local OldLighting = {
     OutdoorAmbient = Lighting.OutdoorAmbient
 }
 
-Movement:CreateToggle({
-    Name = "FullBright",
+LightingBox:AddToggle("FullBright", {
+    Text = "FullBright",
     Default = false,
     Callback = function(enabled)
         if enabled then
@@ -94,37 +121,24 @@ Movement:CreateToggle({
     end
 })
 
--- FOV
-Movement:CreateSlider({
-    Name = "FOV",
-    Min = 70,
-    Max = 120,
-    Default = 120,
-    Step = 1,
-    Callback = function(value)
-        FOV = value
-        if Workspace.CurrentCamera then
-            Workspace.CurrentCamera.FieldOfView = value
-        end
-    end
-})
-
--- ESP
+-- ESP FUNCTIONS
 local function ClearESP(kind)
     for object, data in pairs(ESPObjects) do
         if not kind or data.kind == kind then
             if data.highlight then
                 data.highlight:Destroy()
             end
+
             if data.label then
                 data.label:Destroy()
             end
+
             ESPObjects[object] = nil
         end
     end
 end
 
-local function AddESP(object, kind, color, name)
+local function AddESP(object, kind, color, displayName)
     if not object or not object.Parent or ESPObjects[object] then
         return
     end
@@ -167,7 +181,7 @@ local function AddESP(object, kind, color, name)
         local text = Instance.new("TextLabel")
         text.Size = UDim2.fromScale(1, 1)
         text.BackgroundTransparency = 1
-        text.Text = name or object.Name
+        text.Text = displayName or object.Name
         text.TextColor3 = color
         text.TextStrokeTransparency = 0.2
         text.Font = Enum.Font.GothamBold
@@ -182,6 +196,7 @@ local function AddESP(object, kind, color, name)
     }
 end
 
+-- ENTITY AND ITEM NAMES
 local EntityNames = {
     "rush", "ambush", "screech", "eyes",
     "seek", "figure", "dupe", "halt",
@@ -209,6 +224,7 @@ local function Matches(name, list)
     return false
 end
 
+-- SCANNERS
 local function ScanPlayers()
     if not PlayerESP then
         ClearESP("player")
@@ -268,56 +284,47 @@ local function ScanItems()
     end
 end
 
-Visual:CreateSection("ESP")
-
-Visual:CreateToggle({
-    Name = "ESP de pessoas",
+-- VISUAL TAB
+VisualBox:AddToggle("PlayerESP", {
+    Text = "ESP de pessoas",
     Default = false,
-    Callback = function(enabled)
-        PlayerESP = enabled
-        if not enabled then ClearESP("player") end
+    Callback = function(value)
+        PlayerESP = value
+        if not value then ClearESP("player") end
     end
 })
 
-Visual:CreateToggle({
-    Name = "ESP de entidades",
+VisualBox:AddToggle("EntityESP", {
+    Text = "ESP de entidades",
     Default = false,
-    Callback = function(enabled)
-        EntityESP = enabled
-        if not enabled then ClearESP("entity") end
+    Callback = function(value)
+        EntityESP = value
+        if not value then ClearESP("entity") end
     end
 })
 
-Visual:CreateToggle({
-    Name = "ESP de itens",
+VisualBox:AddToggle("ItemESP", {
+    Text = "ESP de itens",
     Default = false,
-    Callback = function(enabled)
-        ItemESP = enabled
-        if not enabled then ClearESP("item") end
+    Callback = function(value)
+        ItemESP = value
+        if not value then ClearESP("item") end
     end
 })
 
--- ITENS
-Items:CreateSection("Localização")
+-- ITEMS TAB
+ItemsBox:AddLabel("Destaque de itens encontrados no mapa.", true)
 
-Items:CreateLabel(
-    "Destaca itens que já estão disponíveis no mapa."
-)
-
-Items:CreateLabel(
-    "A coleta continua sendo feita normalmente no jogo."
-)
-
-Items:CreateButton({
-    Name = "Atualizar ESP",
-    Callback = function()
+ItemsBox:AddButton({
+    Text = "Atualizar ESP",
+    Func = function()
         ScanItems()
     end
 })
 
-Items:CreateButton({
-    Name = "Limpar ESP",
-    Callback = function()
+ItemsBox:AddButton({
+    Text = "Limpar ESP",
+    Func = function()
         PlayerESP = false
         EntityESP = false
         ItemESP = false
@@ -325,15 +332,33 @@ Items:CreateButton({
     end
 })
 
--- ATUALIZAÇÃO
+-- CONFIG TAB
+MenuBox:AddLabel("Cheap Doors Tools")
+MenuBox:AddLabel("RightShift para abrir ou fechar o menu.")
+
+MenuBox:AddButton({
+    Text = "Descarregar interface",
+    Func = function()
+        Library:Unload()
+    end
+})
+
+MenuBox:AddLabel("Ajustes locais podem ser limitados pelo jogo.", true)
+
+-- UPDATE LOOP
 task.spawn(function()
     while task.wait(1) do
+        if Library.Unloaded then
+            break
+        end
+
         if PlayerESP then ScanPlayers() end
         if EntityESP then ScanEntities() end
         if ItemESP then ScanItems() end
     end
 end)
 
+-- RESPAWN
 Player.CharacterAdded:Connect(function()
     task.wait(1)
 
@@ -342,6 +367,7 @@ Player.CharacterAdded:Connect(function()
     end
 end)
 
+-- CAMERA
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     task.wait(0.2)
 
@@ -350,4 +376,11 @@ Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
     end
 end)
 
-Window:SelectTab("Movimento")
+-- MENU KEY
+MenuBox:AddLabel("Tecla do menu"):AddKeyPicker("MenuKeybind", {
+    Default = "RightShift",
+    NoUI = true,
+    Text = "Abrir/fechar menu"
+})
+
+Library.ToggleKeybind = Options.MenuKeybind
